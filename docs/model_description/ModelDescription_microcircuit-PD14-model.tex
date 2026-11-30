@@ -589,7 +589,7 @@ $J$ & $0.15\mV$ & (mean) weight (PSP amplitude) of excitatory synapses\\
 \hline
 $\text{CV}_\text{s}$ & $0.1$ & coefficient of variation of weight distribution\\
 \hline
-\drvd{$\sigma_{\text{s},yx}$} & \drvd{$\text{CV}_\text{s}\cdot \bar{I}_{yx}$} & standard deviation of weight distribution\\
+\drvd{$\sigma_{\text{s},yx}$} & \drvd{$\text{CV}_\text{s}\cdot |\bar{I}_{yx}|$} & standard deviation of weight distribution\\
 \hline
 $\tau_{\text{s}}$ & $0.5\ms$ &  synaptic time constant \\
 \hline
@@ -786,11 +786,11 @@ $y\in\left\{\mathcal{E}_{23},\mathcal{E}_{4},\mathcal{E}_{5},\mathcal{E}_{6},\ma
   \begin{equation}
     \bar{I}_{yx}^*=\frac{\bar{I}_{yx}}{\sqrt{\alpha_K}},
   \end{equation}
-  the variance of the total input current is remains unchanged:
+  the variance of the total input current remains unchanged:
   \begin{equation}
     (\sigma_y^*)^2
     = \frac{1}{2}\tauS \sum_x K_{yx}^* \bar{I}_{yx}^{*,2} \nu_x
-    = \frac{1}{2}\tauS \sum_x \alpha_K K_{yx} \left(\frac{\bar{I}_{yx}^*}{\sqrt{\alpha_K}}\right)^2 \nu_x
+    = \frac{1}{2}\tauS \sum_x \alpha_K K_{yx} \left(\frac{\bar{I}_{yx}}{\sqrt{\alpha_K}}\right)^2 \nu_x
     = \sigma_y^2.
   \end{equation}
   If we furthermore inject an additional constant input current with amplitude
