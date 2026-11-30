@@ -108,6 +108,32 @@ def test_evaluate_with_spike_recorder(tmp_path):
     assert (tmp_path / "box_plot.png").is_file()
 
 
+@pytest.mark.parametrize("cv_field", ["weight_cv", "delay_cv"])
+def test_connect_with_zero_cv(tmp_path, cv_field):
+    """A coefficient of variation of 0 gives homogeneous weights or delays (also on NEST <= 3.10)."""
+
+    params = Parameters(
+        data_path=tmp_path,
+        rec_dev=[],
+        N_scaling=0.05,
+        K_scaling=0.05,
+        thalamic_input=True,
+        print_time=False,
+        **{cv_field: 0.0},
+    )
+
+    model = Model(params)
+    model.create_nodes()
+    model.connect()
+
+    synapse_property = "weight" if cv_field == "weight_cv" else "delay"
+    # L4E (index 2) receives both recurrent and thalamic input
+    for source in [model.pops[0], model.thalamic_population]:
+        conns = nest.GetConnections(source=source, target=model.pops[2])
+        assert len(conns) > 0
+        assert len(set(conns.get(synapse_property))) == 1
+
+
 def test_run_from_yaml(tmp_path):
     """`microcircuit.run()` accepts a YAML file, runs all phases and returns the timers."""
 

@@ -36,6 +36,20 @@ import numpy as np
 from microcircuit import helpers
 
 
+def _normal(mean, std, min, max):
+    """
+    Returns a NEST parameter drawing from a normal distribution truncated to [min, max]
+    (values outside are redrawn), or the mean itself if std is 0.
+
+    The case distinction is needed because `nest.random.normal()` requires std > 0
+    up to NEST 3.10.
+    """
+
+    if std == 0:
+        return mean
+    return nest.math.redraw(nest.random.normal(mean=mean, std=std), min=min, max=max)
+
+
 class Model:
     """
     Model class for the microcircuit.
@@ -391,22 +405,15 @@ class Model:
 
         for i, target_pop in enumerate(self.pops):
             for j, source_pop in enumerate(self.pops):
-                ## this case distinction would not have been necessary if
-                ## nest.random.normal(mean,std) permitted std=0
-                if self.params.delay_cv == 0:
-                    delay = delay_matrix_mean[i][j]
-                else:
-                    delay = nest.math.redraw(
-                        nest.random.normal(
-                            mean=delay_matrix_mean[i][j],
-                            std=(delay_matrix_mean[i][j] * self.params.delay_cv),
-                        ),
-                        min=nest.resolution - 0.5 * nest.resolution,
-                        max=np.inf,
-                    )
+                delay = _normal(
+                    mean=delay_matrix_mean[i][j],
+                    std=delay_matrix_mean[i][j] * self.params.delay_cv,
                     # resulting minimum delay is equal to resolution, see:
                     # https://nest-simulator.readthedocs.io/en/latest/nest_behavior
                     # /random_numbers.html#rounding-effects-when-randomizing-delays
+                    min=nest.resolution - 0.5 * nest.resolution,
+                    max=np.inf,
+                )
 
                 if num_synapses[i][j] >= 0.0:
                     conn_dict_rec = {
@@ -423,11 +430,9 @@ class Model:
 
                     syn_dict = {
                         "synapse_model": "static_synapse",
-                        "weight": nest.math.redraw(
-                            nest.random.normal(
-                                mean=PSC_matrix_mean[i][j],
-                                std=abs(PSC_matrix_mean[i][j] * self.params.weight_cv),
-                            ),
+                        "weight": _normal(
+                            mean=PSC_matrix_mean[i][j],
+                            std=abs(PSC_matrix_mean[i][j] * self.params.weight_cv),
                             min=w_min,
                             max=w_max,
                         ),
@@ -488,19 +493,15 @@ class Model:
             }
 
             syn_dict_th = {
-                "weight": nest.math.redraw(
-                    nest.random.normal(
-                        mean=self.params.weight_th,
-                        std=self.params.weight_th * self.params.weight_cv,
-                    ),
+                "weight": _normal(
+                    mean=self.params.weight_th,
+                    std=self.params.weight_th * self.params.weight_cv,
                     min=0.0,
                     max=np.inf,
                 ),
-                "delay": nest.math.redraw(
-                    nest.random.normal(
-                        mean=self.params.delay_th_mean,
-                        std=self.params.delay_th_mean * self.params.delay_cv,
-                    ),
+                "delay": _normal(
+                    mean=self.params.delay_th_mean,
+                    std=self.params.delay_th_mean * self.params.delay_cv,
                     # resulting minimum delay is equal to resolution, see:
                     # https://nest-simulator.readthedocs.io/en/latest/nest_behavior
                     # /random_numbers.html#rounding-effects-when-randomizing-delays
