@@ -247,6 +247,8 @@ class Model:
         self.pops = []
         for i in np.arange(self.params.num_pops):
             pop_params = {
+                "C_m": self.params.C_m,
+                "tau_m": self.params.tau_m,
                 "tau_syn_ex": self.params.tau_syn,
                 "tau_syn_in": self.params.tau_syn,
                 # NEST's iaf_psc_exp kwarg is fixed as `E_L`, unlike renamed field
