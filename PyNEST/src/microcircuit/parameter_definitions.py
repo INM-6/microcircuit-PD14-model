@@ -44,7 +44,7 @@ from typing import Annotated, ClassVar, Literal
 
 import numpy as np
 import rich
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 from ruamel.yaml import YAML
 
 import microcircuit.helpers as helpers
@@ -726,6 +726,43 @@ class Parameters(BaseModel):
     @property
     def num_neurons(self) -> list:
         return np.round(self.N_scaling * np.array(self.full_num_neurons)).astype(int).tolist()
+
+    @model_validator(mode="before")
+    @classmethod
+    def _check_num_neurons(cls, data):
+        """
+        Requires at least one neuron in each cortical population.
+
+        This runs before the field validation, so that a rejected assignment leaves the
+        parameters unchanged. Invalid values of the fields themselves are left to the field
+        validation.
+        """
+
+        if not isinstance(data, dict):
+            return data
+
+        N_scaling = data.get("N_scaling", cls.model_fields["N_scaling"].default)
+        full_num_neurons = data.get("full_num_neurons", cls.model_fields["full_num_neurons"].default)
+        try:
+            N_scaling = float(N_scaling)
+            full_num_neurons = np.asarray(full_num_neurons, dtype=float)
+        except (TypeError, ValueError):
+            return data
+        if (
+            N_scaling <= 0
+            or full_num_neurons.shape != (len(cls.populations),)
+            or full_num_neurons.min() <= 0
+        ):
+            return data
+
+        num_neurons = np.round(N_scaling * full_num_neurons)
+        empty = [pop for pop, n in zip(cls.populations, num_neurons) if n < 1]
+        if empty:
+            raise ValueError(
+                f"N_scaling={N_scaling} gives 0 neurons in population(s) {', '.join(empty)}. "
+                f"N_scaling has to be larger than {0.5 / full_num_neurons.min():.3g}."
+            )
+        return data
 
     @computed_field(
         description=r"Number of local cortical populations.",

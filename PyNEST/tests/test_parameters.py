@@ -407,6 +407,25 @@ def test_num_neurons_rounds_rather_than_truncates():
     assert params.num_neurons[0] == 4137
 
 
+def test_empty_population_is_rejected():
+    # 1065 * 0.0004 = 0.43 rounds to 0 neurons in L5I
+    with pytest.raises(ValidationError, match="L5I"):
+        Parameters(N_scaling=0.0004)
+
+
+def test_empty_population_assignment_is_rejected_and_reverted():
+    params = Parameters()
+
+    with pytest.raises(ValidationError, match="L5I"):
+        params.N_scaling = 0.0004
+    assert params.N_scaling == 1.0
+
+    params.N_scaling = 0.01
+    with pytest.raises(ValidationError, match="L5I"):
+        params.full_num_neurons = (20683, 5834, 21915, 5479, 4850, 10, 14395, 2948)
+    assert params.full_num_neurons[5] == 1065
+
+
 def test_dc_transient_amp_populations_scales_with_K_CC_full():
     params = Parameters()
 
