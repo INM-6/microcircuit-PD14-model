@@ -108,6 +108,15 @@ def test_evaluate_with_spike_recorder(tmp_path):
     assert (tmp_path / "box_plot.png").is_file()
 
 
+def test_nested_data_path_is_created(tmp_path):
+    """Missing parent directories of `data_path` are created."""
+
+    data_path = tmp_path / "parent" / "data"
+    Model(Parameters(data_path=data_path, print_time=False))
+
+    assert data_path.is_dir()
+
+
 @pytest.mark.parametrize("cv_field", ["weight_cv", "delay_cv"])
 def test_connect_with_zero_cv(tmp_path, cv_field):
     """A coefficient of variation of 0 gives homogeneous weights or delays (also on NEST <= 3.10)."""

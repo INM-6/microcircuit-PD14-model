@@ -210,18 +210,25 @@ class Model:
         helpers.boxplot_firing_rates(self.params.data_path, self.params.populations)
 
     def _create_data_directory(self):
-        """Creates the directory for the simulation data if it does not exist."""
+        """
+        Creates the directory for the simulation data, including missing parent directories,
+        if it does not exist.
+
+        All MPI ranks create the directory, so that none of them writes to it before it exists.
+        """
+
+        data_path = self.params.data_path
+        existed = data_path.is_dir()
+        data_path.mkdir(parents=True, exist_ok=True)
 
         if nest.Rank() != 0:
             return
 
-        data_path = self.params.data_path
-        if data_path.is_dir():
+        if existed:
             parts = [f"Data directory {data_path} already existed."]
             if self.params.overwrite_files:
                 parts.append("Old data will be overwritten.")
         else:
-            data_path.mkdir()
             parts = [f"Data directory {data_path} has been created."]
 
         print(" ".join(parts))
