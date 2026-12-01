@@ -143,6 +143,31 @@ def test_connect_with_zero_cv(tmp_path, cv_field):
         assert len(set(conns.get(synapse_property))) == 1
 
 
+@pytest.mark.parametrize(
+    "V0_params",
+    [
+        {"V0_type": "original", "V0_std_original": 0.0},
+        {"V0_type": "optimized", "V0_std_optimized": (0.0,) * 8},
+    ],
+)
+def test_create_with_zero_V0_std(tmp_path, V0_params):
+    """A standard deviation of 0 gives homogeneous initial membrane potentials (also on NEST <= 3.10)."""
+
+    params = Parameters(
+        data_path=tmp_path,
+        rec_dev=[],
+        N_scaling=0.05,
+        print_time=False,
+        **V0_params,
+    )
+
+    model = Model(params)
+    model.create_nodes()
+
+    for pop in model.pops:
+        assert len(set(pop.get("V_m"))) == 1
+
+
 def test_run_from_yaml(tmp_path):
     """`microcircuit.run()` accepts a YAML file, runs all phases and returns the timers."""
 

@@ -36,18 +36,19 @@ import numpy as np
 from microcircuit import helpers
 
 
-def _normal(mean, std, min, max):
+def _normal(mean, std):
     """
-    Returns a NEST parameter drawing from a normal distribution truncated to [min, max]
-    (values outside are redrawn), or the mean itself if std is 0.
+    Returns a NEST parameter drawing from a normal distribution with the given mean
+    and standard deviation, or a constant parameter with value `mean` if std is 0.
 
     The case distinction is needed because `nest.random.normal()` requires std > 0
-    up to NEST 3.10.
+    up to NEST 3.10. Returning a NEST parameter in both cases allows wrapping the
+    result in `nest.math.redraw()` for truncated distributions.
     """
 
     if std == 0:
-        return mean
-    return nest.math.redraw(nest.random.normal(mean=mean, std=std), min=min, max=max)
+        return nest.CreateParameter("constant", {"value": mean})
+    return nest.random.normal(mean=mean, std=std)
 
 
 class Model:
@@ -282,14 +283,14 @@ class Model:
             }
 
             if self.params.V0_type == "optimized":
-                pop_params["V_m"] = nest.random.normal(
-                    self.params.V0_mean_optimized[i],
-                    self.params.V0_std_optimized[i],
+                pop_params["V_m"] = _normal(
+                    mean=self.params.V0_mean_optimized[i],
+                    std=self.params.V0_std_optimized[i],
                 )
             else:
-                pop_params["V_m"] = nest.random.normal(
-                    self.params.V0_mean_original,
-                    self.params.V0_std_original,
+                pop_params["V_m"] = _normal(
+                    mean=self.params.V0_mean_original,
+                    std=self.params.V0_std_original,
                 )
 
             population = nest.Create(
@@ -412,9 +413,11 @@ class Model:
 
         for i, target_pop in enumerate(self.pops):
             for j, source_pop in enumerate(self.pops):
-                delay = _normal(
-                    mean=delay_matrix_mean[i][j],
-                    std=delay_matrix_mean[i][j] * self.params.delay_cv,
+                delay = nest.math.redraw(
+                    _normal(
+                        mean=delay_matrix_mean[i][j],
+                        std=delay_matrix_mean[i][j] * self.params.delay_cv,
+                    ),
                     # resulting minimum delay is equal to resolution, see:
                     # https://nest-simulator.readthedocs.io/en/latest/nest_behavior
                     # /random_numbers.html#rounding-effects-when-randomizing-delays
@@ -437,9 +440,11 @@ class Model:
 
                     syn_dict = {
                         "synapse_model": "static_synapse",
-                        "weight": _normal(
-                            mean=PSC_matrix_mean[i][j],
-                            std=abs(PSC_matrix_mean[i][j] * self.params.weight_cv),
+                        "weight": nest.math.redraw(
+                            _normal(
+                                mean=PSC_matrix_mean[i][j],
+                                std=abs(PSC_matrix_mean[i][j] * self.params.weight_cv),
+                            ),
                             min=w_min,
                             max=w_max,
                         ),
@@ -500,15 +505,19 @@ class Model:
             }
 
             syn_dict_th = {
-                "weight": _normal(
-                    mean=self.params.weight_th,
-                    std=self.params.weight_th * self.params.weight_cv,
+                "weight": nest.math.redraw(
+                    _normal(
+                        mean=self.params.weight_th,
+                        std=self.params.weight_th * self.params.weight_cv,
+                    ),
                     min=0.0,
                     max=np.inf,
                 ),
-                "delay": _normal(
-                    mean=self.params.delay_th_mean,
-                    std=self.params.delay_th_mean * self.params.delay_cv,
+                "delay": nest.math.redraw(
+                    _normal(
+                        mean=self.params.delay_th_mean,
+                        std=self.params.delay_th_mean * self.params.delay_cv,
+                    ),
                     # resulting minimum delay is equal to resolution, see:
                     # https://nest-simulator.readthedocs.io/en/latest/nest_behavior
                     # /random_numbers.html#rounding-effects-when-randomizing-delays
