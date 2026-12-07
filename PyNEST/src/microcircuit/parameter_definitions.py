@@ -1021,8 +1021,7 @@ class Parameters(BaseModel):
         num_th_synapses = helpers.num_synapses_from_conn_probs(
             self.conn_probs_th, self.num_th_neurons, self.full_num_neurons
         )[0]
-        if self.K_scaling != 1:
-            num_th_synapses = num_th_synapses * self.K_scaling
+        num_th_synapses = num_th_synapses * self.K_scaling
         return np.round(num_th_synapses).astype(int).tolist()
 
     @computed_field(
@@ -1042,8 +1041,7 @@ class Parameters(BaseModel):
         # (adjust_weights_and_input_to_synapse_scaling), while thalamic input
         # scales only by 1/sqrt(K_scaling). Both currently give the same value.
         weight_th = self.weight_exc_mean / self.J_unit
-        if self.K_scaling != 1:
-            weight_th /= np.sqrt(self.K_scaling)
+        weight_th /= np.sqrt(self.K_scaling)
         return float(weight_th)
 
     @computed_field(
