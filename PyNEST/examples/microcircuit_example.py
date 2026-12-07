@@ -31,8 +31,9 @@ It mirrors the notebook `microcircuit_example.ipynb`.
 
 import numpy as np
 
-import microcircuit.helpers as helpers
+# Step 1: import the microcircuit package
 from microcircuit.model import Model
+import microcircuit.helpers as helpers
 from microcircuit.parameter_definitions import Parameters
 
 # Step 2: configure the network and the simulation environment.
@@ -45,10 +46,8 @@ params.N_scaling = scaling_factor
 params.K_scaling = scaling_factor
 
 # Simulation time (ms), data path, and no progress printing.
-params.t_presim = 0
 params.t_sim = 200
 params.data_path = "data/"
-params.print_time = False
 
 # Step 3: create the network. The UserWarnings inform that, at this scaling,
 # L23E and L23I receive too little cortico-cortical input to fire in isolation.
@@ -57,11 +56,10 @@ model.create_nodes()
 model.connect()
 
 # Step 4: run the simulation.
-model.simulate(params.t_presim)
 model.simulate(params.t_sim)
 
 # Step 5: plot the recorded spiking activity.
-observation_interval = np.array([params.t_presim, params.t_presim + params.t_sim])
+observation_interval = np.array([0, params.t_sim])
 helpers.plot_raster(
     params.data_path,
     "spike_recorder",
