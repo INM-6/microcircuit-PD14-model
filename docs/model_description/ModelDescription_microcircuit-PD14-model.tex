@@ -418,7 +418,7 @@ The description follows the guidelines of \citet{Nordlie09_e1000456}.
         \bar{d}_{yx}, & \forall i,\ \forall j \in x=\mathcal{C}_y \\
       \end{cases}
   \end{equation}
-  independently drawn for each connection from a truncated normal distribution with mean $\bar{d}_{yx}$, variance $\sigma_{\text{d},yx}^2$, and minimal delay $d_\text{min}$
+  independently drawn for each connection from a truncated normal distribution with mean $\bar{d}_{yx}$, variance $\sigma_{\text{d},yx}^2$, and minimal delay $d_\text{min}$ (see remark \ref{remark:delay_distribution})
   \end{itemize}\\
   \hline
 \end{tabular}
@@ -866,7 +866,29 @@ $y\in\left\{\mathcal{E}_{23},\mathcal{E}_{4},\mathcal{E}_{5},\mathcal{E}_{6},\ma
 By default, the current implementation uses \emph{population specific} initial membrane potential distributions instead to speed up convergence to the stationary state.
 In the reference implementation provided \href{https://github.com/INM-6/microcircuit-PD14-model}{here}, the type of initial conditions can be set by the parameter \texttt{V0\_type} (\texttt{"optimized"} [default] or \texttt{"original"}).
 In \citep{Senk26_012001}, the population specific initial conditions are referred to as \emph{amended} initial conditions.
-  %%% 
+  %%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\item \label{remark:delay_distribution}
+  The model of \citet{Potjans14} and the model description above use truncated normal distributions of spike transmission delays $d_{ij}$.
+  In the reference implementation provided \href{https://github.com/INM-6/microcircuit-PD14-model}{here}, the type of the delay distribution of the connections within the local network ($j\in x\in\{\mathcal{E}_{23},\ldots,\mathcal{I}_{6}\}$) can be set by the parameter \texttt{delay\_distribution}:
+  \begin{itemize}
+  \item \texttt{"truncated\_normal"} [default]: normal distribution $\mathcal{N}\{\bar{d}_{yx},\,\sigma_{\text{d},yx}^2\}$ as described above,
+  \item \texttt{"lognormal"}: log-normal distribution with mean $\bar{d}_{yx}$ and standard deviation $\sigma_{\text{d},yx}=\text{CV}_\text{d}\cdot\bar{d}_{yx}$, i.e., $z_{ij}=e^{u_{ij}}$ with $u_{ij}\sim\mathcal{N}\{\mu_{yx},\,s^2\}$, where
+    \begin{equation}
+      \label{eq:lognormal_delay_parameters}
+      s^2 = \ln\left(1+\text{CV}_\text{d}^2\right)
+      \quad\text{and}\quad
+      \mu_{yx} = \ln\bar{d}_{yx} - \frac{s^2}{2},
+    \end{equation}
+  \item \texttt{"exponential"}: exponential distribution with mean $\bar{d}_{yx}$. Its coefficient of variation is fixed to $1$, i.e., $\text{CV}_\text{d}$ is ignored (the implementation issues a warning if $\text{CV}_\text{d}\neq{}1$).
+  \end{itemize}
+  For all three types, mean $\bar{d}_{yx}$ and coefficient of variation $\text{CV}_\text{d}$ refer to the distribution before truncation, and all distributions are truncated at the minimal delay $d_\text{min}$ in the same way: samples below $d_\text{min}$ are discarded and redrawn.
+  (Technically, samples are drawn from $[\dtsim/2,\infty)$ and rounded to the simulation grid, which results in a minimal delay $d_\text{min}=\dtsim$.)
+  Hence, mean and standard deviation of the resulting delay distributions deviate from $\bar{d}_{yx}$ and $\sigma_{\text{d},yx}$.
+  This deviation is negligible for the default truncated normal distribution, but can be substantial for the exponential distribution if $\bar{d}_{yx}$ is small.
+  The log-normal and the exponential distributions have heavy tails, i.e., they occasionally produce long delays, which increase the memory consumption and the run time of the simulation.
+  The delays of the thalamocortical connections ($j\in\mathcal{T}$) and of the cortico-cortical inputs ($j\in\mathcal{C}_y$) are not affected by \texttt{delay\_distribution}.
+  %%%
 \end{enumerate}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \end{appendices}
