@@ -84,14 +84,10 @@ class Model:
         """
 
         self._create_neuronal_populations()
-        if len(self.params.rec_dev) > 0:
-            self._create_recording_devices()
-        if self.params.CC_type == "poisson":
-            self._create_poisson_bg_input()
-        if self.params.dc_transient:
-            self._create_dc_stim_input()
-        if self.params.thalamic_input:
-            self._create_thalamic_stim_input()
+        self._create_recording_devices()
+        self._create_poisson_bg_input()
+        self._create_dc_stim_input()
+        self._create_thalamic_stim_input()
 
     def connect(self):
         """Connects the network.
@@ -103,14 +99,10 @@ class Model:
 
         self._connect_neuronal_populations()
 
-        if len(self.params.rec_dev) > 0:
-            self._connect_recording_devices()
-        if self.params.CC_type == "poisson":
-            self._connect_poisson_bg_input()
-        if self.params.dc_transient:
-            self._connect_dc_stim_input()
-        if self.params.thalamic_input:
-            self._connect_thalamic_stim_input()
+        self._connect_recording_devices()
+        self._connect_poisson_bg_input()
+        self._connect_dc_stim_input()
+        self._connect_thalamic_stim_input()
 
         # trigger construction of the presynaptic connection infrastructure here,
         # so that it counts as part of connecting rather than of the first nest.Simulate() call
@@ -321,6 +313,9 @@ class Model:
         Only devices which are given in ``params.rec_dev`` are created.
         """
 
+        if len(self.params.rec_dev) == 0:
+            return
+
         helpers.message("Creating recording devices.")
 
         if "spike_recorder" in self.params.rec_dev:
@@ -346,9 +341,12 @@ class Model:
     def _create_poisson_bg_input(self):
         """Creates the Poisson generators for ongoing background input.
 
-        Used if ``params.CC_type`` is ``"poisson"``. If ``CC_type`` is ``"dc"`` instead,
+        Does nothing unless ``params.CC_type`` is ``"poisson"``. If ``CC_type`` is ``"dc"`` instead,
         DC input is applied for compensation in ``_create_neuronal_populations()``.
         """
+
+        if self.params.CC_type != "poisson":
+            return
 
         helpers.message("Creating Poisson generators for background input.")
 
@@ -371,6 +369,9 @@ class Model:
         Note that the number of thalamic neurons is not scaled with ``N_scaling``.
         """
 
+        if not self.params.thalamic_input:
+            return
+
         helpers.message("Creating thalamic input for external stimulation.")
 
         self.thalamic_population = nest.Create("parrot_neuron", n=self.params.num_th_neurons)
@@ -390,6 +391,9 @@ class Model:
 
         The final amplitude is ``params.dc_transient_amp * params.K_CC_full``.
         """
+
+        if not self.params.dc_transient:
+            return
 
         dc_amp_stim = self.params.dc_transient_amp_populations
 
@@ -460,6 +464,9 @@ class Model:
     def _connect_recording_devices(self):
         """Connects the recording devices to the microcircuit."""
 
+        if len(self.params.rec_dev) == 0:
+            return
+
         helpers.message("Connecting recording devices.")
 
         for i, target_pop in enumerate(self.pops):
@@ -470,6 +477,9 @@ class Model:
 
     def _connect_poisson_bg_input(self):
         """Connects the Poisson generators to the microcircuit."""
+
+        if self.params.CC_type != "poisson":
+            return
 
         helpers.message("Connecting Poisson generators for background input.")
 
@@ -491,6 +501,9 @@ class Model:
 
     def _connect_thalamic_stim_input(self):
         """Connects the thalamic input to the neuronal populations."""
+
+        if not self.params.thalamic_input:
+            return
 
         helpers.message("Connecting thalamic input.")
 
@@ -535,6 +548,9 @@ class Model:
 
     def _connect_dc_stim_input(self):
         """Connects the DC generators to the neuronal populations."""
+
+        if not self.params.dc_transient:
+            return
 
         helpers.message("Connecting DC generators.")
 
