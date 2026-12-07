@@ -475,9 +475,10 @@ class Model:
         for i, target_pop in enumerate(self.pops):
             for j, source_pop in enumerate(self.pops):
                 delay = nest.math.redraw(
-                    _normal(
+                    _delay_distribution(
+                        self.params.delay_distribution,
                         mean=delay_matrix_mean[i][j],
-                        std=delay_matrix_mean[i][j] * self.params.delay_cv,
+                        cv=self.params.delay_cv,
                     ),
                     # resulting minimum delay is equal to resolution, see:
                     # https://nest-simulator.readthedocs.io/en/latest/nest_behavior
