@@ -141,7 +141,6 @@ All bundled entry points read their parameters from a YAML file and hardcode not
 
 | Entry point | Parameter file |
 |--|--|
-| `python examples/run_microcircuit.py [FILE]` | `examples/params.yaml` next to the script, or `FILE` if given |
 | `microcircuit run [--params FILE]` | the small override file shipped with the package (`example_params.yaml`, 20 % scale), or `FILE` if given |
 | `microcircuit show_config [--params FILE]` | same as `run`; prints the full resolved parameter set including derived values |
 | `microcircuit.run(FILE)` (Python) | `FILE`; also accepts a `Parameters` instance and returns the timers |

@@ -24,7 +24,7 @@
 """
 Complete simulation run of the microcircuit: build, simulate, evaluate, store metadata.
 
-Shared by the command line interface (`microcircuit run`), `examples/run_microcircuit.py`,
+Shared by the command line interface (`microcircuit run`)
 and user scripts (`microcircuit.run("params.yaml")`).
 """
 
