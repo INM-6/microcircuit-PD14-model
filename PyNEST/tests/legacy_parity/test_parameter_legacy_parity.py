@@ -163,6 +163,7 @@ def _legacy_derive_parameters(net_dict, stim_dict):
         "PSP_matrix_mean": net_dict["PSP_matrix_mean"],
         "delay_matrix_mean": net_dict["delay_matrix_mean"],
         "delay_th_mean": stim_dict["delay_th_mean"],
+        "delay_th_cv": stim_dict["delay_th_rel_std"],
     }
 
 
@@ -181,6 +182,7 @@ def _assert_matches_legacy(params, legacy):
     assert np.array(params.PSP_matrix_mean) == pytest.approx(legacy["PSP_matrix_mean"])
     assert np.array(params.delay_matrix_mean) == pytest.approx(legacy["delay_matrix_mean"])
     assert params.delay_th_mean == pytest.approx(legacy["delay_th_mean"])
+    assert params.delay_th_cv == pytest.approx(legacy["delay_th_cv"])
 
 
 def test_legacy_parity_at_default_scaling():

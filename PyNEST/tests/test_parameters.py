@@ -676,6 +676,24 @@ def test_delay_th_mean_matches_delay_exc_mean():
     assert params.delay_th_mean == pytest.approx(2.0)
 
 
+def test_delay_th_cv_default():
+    assert Parameters().delay_th_cv == pytest.approx(0.5)
+
+
+def test_delay_th_cv_is_independent_of_delay_cv():
+    params = Parameters(delay_cv=0.2, delay_th_cv=0.7)
+
+    assert params.delay_th_cv == pytest.approx(0.7)
+
+    params.delay_cv = 0.9
+    assert params.delay_th_cv == pytest.approx(0.7)
+
+
+def test_negative_delay_th_cv_is_rejected():
+    with pytest.raises(ValidationError, match="delay_th_cv"):
+        Parameters(delay_th_cv=-0.1)
+
+
 # ---------------------------------------------------------------------------
 # delay distribution
 # ---------------------------------------------------------------------------
@@ -760,6 +778,16 @@ def test_no_delay_warning_otherwise(distribution, delay_cv):
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         Parameters(delay_distribution=distribution, delay_cv=delay_cv)
+
+
+@pytest.mark.parametrize("delay_th_cv", [0.0, 0.5, 2.0])
+def test_exponential_delays_do_not_warn_on_delay_th_cv(delay_th_cv):
+    """delay_th_cv applies to the thalamocortical delays only, so it never triggers the warning."""
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        params = Parameters(delay_distribution="exponential", delay_cv=1.0, delay_th_cv=delay_th_cv)
+        params.delay_th_cv = 0.3
 
 
 def test_delay_distribution_from_yaml(tmp_path):

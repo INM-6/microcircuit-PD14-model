@@ -383,8 +383,9 @@ class Parameters(BaseModel):
         default=0.5,
         ge=0,
         description=(
-            r"Coefficient of variation of delay distributions "
-            r"(ratio between standard deviation and mean)."
+            r"Coefficient of variation of the distributions of spike transmission delays of "
+            r"recurrent connections (ratio between standard deviation and mean). Ignored for "
+            r"`delay_distribution='exponential'`."
         ),
         json_schema_extra={
             "unit": "",
@@ -401,7 +402,8 @@ class Parameters(BaseModel):
             r"below at half the simulation resolution (by redrawing), so that the minimal delay "
             r"equals the resolution. Mean and CV refer to the distribution before truncation. "
             r"'exponential' has a fixed CV of 1 and ignores `delay_cv`. "
-            r"Thalamocortical delays always follow a truncated normal distribution."
+            r"Thalamocortical delays always follow a truncated normal distribution "
+            r"(with CV `delay_th_cv`)."
         ),
         json_schema_extra={
             "unit": "",
@@ -546,6 +548,21 @@ class Parameters(BaseModel):
         json_schema_extra={
             "unit": "",
             "latex": r"$C_{y,\mathcal{T}}$",
+            "section": r"stimulus",
+        },
+    )
+
+    delay_th_cv: float = Field(
+        default=0.5,
+        ge=0,
+        description=(
+            r"Coefficient of variation of the (truncated normal) distribution of spike "
+            r"transmission delays of thalamocortical connections (ratio between standard "
+            r"deviation and mean `delay_th_mean`)."
+        ),
+        json_schema_extra={
+            "unit": "",
+            "latex": r"$\text{CV}_{\text{d},\mathcal{T}}$",
             "section": r"stimulus",
         },
     )
@@ -816,7 +833,7 @@ class Parameters(BaseModel):
         Warns if exponentially distributed delays are combined with `delay_cv` != 1.
 
         The exponential distribution has a fixed coefficient of variation of 1, so `delay_cv`
-        is ignored for the recurrent delays. It still applies to the thalamocortical delays.
+        is ignored. (The thalamocortical delays are controlled separately by `delay_th_cv`.)
 
         Implemented as a field validator (not a model validator), so that the check runs only
         at construction and when one of the two fields is assigned, but not on assignments to
@@ -832,8 +849,7 @@ class Parameters(BaseModel):
         if delay_distribution == "exponential" and delay_cv is not None and delay_cv != 1:
             warnings.warn(
                 f"delay_distribution='exponential' has a fixed coefficient of variation of 1; "
-                f"delay_cv={delay_cv} is ignored for the recurrent delays "
-                f"(it still applies to the thalamocortical delays).",
+                f"delay_cv={delay_cv} is ignored (set delay_cv=1 to silence this warning).",
                 UserWarning,
                 stacklevel=_user_stacklevel(),
             )

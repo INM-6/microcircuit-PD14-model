@@ -882,6 +882,9 @@ In the reference implementation provided \href{https://github.com/INM-6/microcir
   This deviation is negligible for the default truncated normal distribution, but can be substantial for the exponential distribution if $\bar{d}_{yx}$ is small.
   The log-normal and the exponential distributions have heavy tails, i.e., they occasionally produce long delays, which increase the memory consumption and the run time of the simulation.
   The delays of the thalamocortical connections ($j\in\mathcal{T}$) and of the cortico-cortical inputs ($j\in\mathcal{C}_y$) are not affected by \texttt{delay\_distribution}.
+  The thalamocortical delays always follow a truncated normal distribution.
+  In the implementation, their coefficient of variation is set by a separate parameter \texttt{delay\_th\_cv}, which is independent of $\text{CV}_\text{d}$ (parameter \texttt{delay\_cv}).
+  By default, both coefficients of variation are equal ($0.5$), so that local and thalamocortical delays are drawn as described in the tables above.
   %%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \item \label{remark:initial_conditions} The original model of \citet{Potjans14} uses \emph{population unspecific} normal distributions of initial membrane potentials.

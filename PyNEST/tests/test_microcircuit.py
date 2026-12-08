@@ -135,6 +135,7 @@ def test_nested_data_path_is_created(tmp_path):
         ("weight_cv", "truncated_normal"),
         ("delay_cv", "truncated_normal"),
         ("delay_cv", "lognormal"),
+        ("delay_th_cv", "truncated_normal"),
     ],
 )
 def test_connect_with_zero_cv(tmp_path, cv_field, delay_distribution):
@@ -156,8 +157,14 @@ def test_connect_with_zero_cv(tmp_path, cv_field, delay_distribution):
     model.connect()
 
     synapse_property = "weight" if cv_field == "weight_cv" else "delay"
-    # L4E (index 2) receives both recurrent and thalamic input
-    for source in [model.pops[0], model.thalamic_population]:
+    # L4E (index 2) receives both recurrent and thalamic input; weight_cv applies to both,
+    # delay_cv only to the recurrent and delay_th_cv only to the thalamic connections
+    sources = {
+        "weight_cv": [model.pops[0], model.thalamic_population],
+        "delay_cv": [model.pops[0]],
+        "delay_th_cv": [model.thalamic_population],
+    }[cv_field]
+    for source in sources:
         conns = nest.GetConnections(source=source, target=model.pops[2])
         assert len(conns) > 0
         assert len(set(conns.get(synapse_property))) == 1
@@ -307,18 +314,20 @@ def test_recurrent_delays_follow_distribution(tmp_path, delay_distribution):
 @pytest.mark.parametrize("delay_distribution", ["lognormal", "exponential"])
 def test_thalamic_delays_are_unaffected(tmp_path, delay_distribution):
     """
-    Thalamocortical delays keep their truncated normal distribution, whatever the type of
-    distribution of the recurrent delays. (Compared statistically: the recurrent draws advance
+    Thalamocortical delays keep their truncated normal distribution with CV `delay_th_cv`,
+    whatever the type of distribution and the CV of the recurrent delays. (Compared statistically: the recurrent draws advance
     the random number streams, so individual thalamic delays differ between types.)
     """
 
-    params = delay_params(tmp_path, delay_distribution)
+    # delay_cv and delay_th_cv differ, so the test also checks that the thalamic delays use
+    # delay_th_cv
+    params = delay_params(tmp_path, delay_distribution, delay_cv=1.0, delay_th_cv=0.3)
     model = connected_model(params)
 
     d_th = get_delays(model.thalamic_population)
     d_rec = get_delays(model.pops[L4E], model.pops[L4E])
 
-    assert_delay_statistics(d_th, "truncated_normal", params.delay_th_mean, params.delay_cv)
+    assert_delay_statistics(d_th, "truncated_normal", params.delay_th_mean, params.delay_th_cv)
     assert_delay_statistics(d_rec, delay_distribution, params.delay_exc_mean, params.delay_cv)
 
 

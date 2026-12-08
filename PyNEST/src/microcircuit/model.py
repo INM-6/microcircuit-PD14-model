@@ -578,7 +578,7 @@ class Model:
                 "delay": nest.math.redraw(
                     _normal(
                         mean=self.params.delay_th_mean,
-                        std=self.params.delay_th_mean * self.params.delay_cv,
+                        std=self.params.delay_th_mean * self.params.delay_th_cv,
                     ),
                     # resulting minimum delay is equal to resolution, see:
                     # https://nest-simulator.readthedocs.io/en/latest/nest_behavior
