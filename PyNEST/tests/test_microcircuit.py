@@ -218,9 +218,6 @@ def test_run_from_yaml(tmp_path):
     assert (tmp_path / "data" / "raster_plot.png").is_file()
 
 
-if __name__ == "__main__":
-    test_simulation()
-
 ###############################################################################
 ## delay distributions of the recurrent connections
 
@@ -338,3 +335,7 @@ def test_delay_distribution_is_stored_in_metadata(tmp_path):
 
     with open(tmp_path / "params.json") as f:
         assert json.load(f)["delay_distribution"] == "lognormal"
+
+
+if __name__ == "__main__":
+    test_simulation()
