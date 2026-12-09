@@ -877,7 +877,6 @@ In the reference implementation provided \href{https://github.com/INM-6/microcir
   \item \texttt{"exponential"}: exponential distribution with mean $\bar{d}_{yx}$. Its coefficient of variation is fixed to $1$, i.e., $\text{CV}_\text{d}$ is ignored (the implementation issues a warning if $\text{CV}_\text{d}\neq{}1$).
   \end{itemize}
   For all three types, mean $\bar{d}_{yx}$ and coefficient of variation $\text{CV}_\text{d}$ refer to the distribution before truncation, and all distributions are truncated at the minimal delay $d_\text{min}$ in the same way: samples below $d_\text{min}$ are discarded and redrawn.
-  (Technically, samples are drawn from $[\dtsim/2,\infty)$ and rounded to the simulation grid, which results in a minimal delay $d_\text{min}=\dtsim$.)
   Hence, mean and standard deviation of the resulting delay distributions deviate from $\bar{d}_{yx}$ and $\sigma_{\text{d},yx}$.
   This deviation is negligible for the default truncated normal distribution, but can be substantial for the exponential distribution if $\bar{d}_{yx}$ is small.
   The log-normal and the exponential distributions have heavy tails, i.e., they occasionally produce long delays, which increase the memory consumption and the run time of the simulation.
