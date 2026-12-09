@@ -81,8 +81,11 @@ def test_simulation():
     print("======================================")
 
 
-def run_and_evaluate(data_path, rec_dev, scaling):
-    """Runs a short simulation, evaluates it and stores the metadata."""
+def run_and_evaluate(data_path, rec_dev, scaling, **kwargs):
+    """Runs a short simulation, evaluates it, stores the metadata and returns the model.
+
+    Further keyword arguments are passed to ``Parameters``.
+    """
 
     params = Parameters(
         data_path=data_path,
@@ -91,6 +94,7 @@ def run_and_evaluate(data_path, rec_dev, scaling):
         K_scaling=scaling,
         t_sim=100.0,
         print_time=False,
+        **kwargs,
     )
 
     model = Model(params)
@@ -99,6 +103,17 @@ def run_and_evaluate(data_path, rec_dev, scaling):
     model.simulate(params.t_sim)
     model.evaluate([0.0, params.t_sim], [0.0, params.t_sim])
     model.store_metadata()
+
+    return model
+
+
+def recorder_node_ids(data_path, label):
+    """Returns the node IDs of the recorders whose output files are in ``data_path``.
+
+    NEST names the files ``<label>-<node_id>-<vp>.dat``.
+    """
+
+    return sorted({int(path.name.split("-")[-2]) for path in data_path.glob(f"{label}-*.dat")})
 
 
 def test_evaluate_without_spike_recorder(tmp_path):
@@ -127,6 +142,67 @@ def test_nested_data_path_is_created(tmp_path):
     Model(Parameters(data_path=data_path, print_time=False))
 
     assert data_path.is_dir()
+
+
+@pytest.mark.parametrize(
+    "rec_dev, devices",
+    [
+        (["spike_recorder"], "spike_recorders"),
+        (["spike_recorder", "voltmeter"], "voltmeters"),
+    ],
+)
+def test_old_recorder_files_are_removed(tmp_path, rec_dev, devices):
+    """Recorder files of an earlier run with a different network size are removed (issue #100).
+
+    The recorders of the second run have different node IDs, so their files do not overwrite those
+    of the first run. Without removing the old files, evaluating the second run fails.
+    """
+
+    label = devices[:-1]
+    first = run_and_evaluate(tmp_path, rec_dev=rec_dev, scaling=0.05)
+    first_ids = getattr(first, devices).tolist()
+    assert recorder_node_ids(tmp_path, label) == first_ids
+
+    (tmp_path / "raster_plot.png").unlink()
+    second = run_and_evaluate(tmp_path, rec_dev=rec_dev, scaling=0.1)
+    second_ids = getattr(second, devices).tolist()
+
+    assert set(first_ids).isdisjoint(second_ids)
+    assert recorder_node_ids(tmp_path, label) == second_ids
+    assert len(second_ids) == second.params.num_pops
+    assert (tmp_path / "raster_plot.png").is_file()
+
+
+def test_old_recorder_files_are_kept_without_overwrite(tmp_path):
+    """With ``overwrite_files=False``, old recorder files are kept and an error is raised."""
+
+    run_and_evaluate(tmp_path, rec_dev=["spike_recorder"], scaling=0.05)
+    old_files = sorted(tmp_path.glob("spike_recorder-*.dat"))
+
+    with pytest.raises(FileExistsError, match="overwrite_files=True"):
+        Model(Parameters(data_path=tmp_path, overwrite_files=False, print_time=False))
+
+    assert sorted(tmp_path.glob("spike_recorder-*.dat")) == old_files
+
+
+def test_removing_old_recorder_files_keeps_other_files(tmp_path):
+    """Only recorder output files are removed from an existing data directory."""
+
+    recorder_files = [tmp_path / "spike_recorder-1-0.dat", tmp_path / "voltmeter-2-0.dat"]
+    other_files = [
+        tmp_path / "spike_recorder.txt",
+        tmp_path / "spike_recorder-1-0.dat.bak",
+        tmp_path / "my_spike_recorder-1-0.dat",
+        tmp_path / "population_nodeids.dat",
+        tmp_path / "notes.txt",
+    ]
+    for path in recorder_files + other_files:
+        path.write_text("")
+
+    Model(Parameters(data_path=tmp_path, print_time=False))
+
+    assert not any(path.exists() for path in recorder_files)
+    assert all(path.is_file() for path in other_files)
 
 
 @pytest.mark.parametrize(

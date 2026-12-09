@@ -35,6 +35,10 @@ import numpy as np
 
 from microcircuit import helpers
 
+# labels (file name prefixes) of the recording devices created in
+# Model._create_recording_devices(); used to find output files of earlier runs
+RECORDER_LABELS = ("spike_recorder", "voltmeter")
+
 
 def _normal(mean, std):
     """
@@ -269,14 +273,18 @@ class Model:
         if it does not exist.
 
         All MPI ranks create the directory, so that none of them writes to it before it exists.
+
+        If the directory already existed, output files of recording devices from earlier runs
+        (``spike_recorder-*.dat``, ``voltmeter-*.dat``) are removed. NEST names these files after
+        the node IDs of the devices, which change with the network size, so a new run does not
+        necessarily overwrite them. Left in place, they would be mixed with the data of the new
+        run during the evaluation. The files are deleted only if ``params.overwrite_files`` is
+        ``True``; otherwise a ``FileExistsError`` is raised. Other files are left alone.
         """
 
         data_path = self.params.data_path
         existed = data_path.is_dir()
         data_path.mkdir(parents=True, exist_ok=True)
-
-        if nest.Rank() != 0:
-            return
 
         if existed:
             parts = [f"Data directory {data_path} already existed."]
@@ -284,9 +292,58 @@ class Model:
                 parts.append("Old data will be overwritten.")
         else:
             parts = [f"Data directory {data_path} has been created."]
+        helpers.message(" ".join(parts))
 
-        print(" ".join(parts))
-        print()
+        if existed:
+            self._remove_old_recorder_files()
+
+        helpers.message("")
+
+    def _old_recorder_files(self):
+        """Returns the sorted paths of recorder output files in ``params.data_path``.
+
+        The file names follow the labels set in ``_create_recording_devices()``.
+        """
+
+        return sorted(
+            path
+            for label in RECORDER_LABELS
+            for path in self.params.data_path.glob(f"{label}-*.dat")
+        )
+
+    def _remove_old_recorder_files(self):
+        """Removes output files of recording devices of earlier runs from ``params.data_path``.
+
+        With ``params.overwrite_files = False``, a ``FileExistsError`` is raised instead if such
+        files exist. Nothing is deleted in this case, so all MPI ranks find the same files and
+        raise the error. Otherwise, the files are deleted on rank 0 only; all ranks then wait until
+        this is done, so that none of them creates new files before the old ones are gone.
+        """
+
+        if not self.params.overwrite_files:
+            old_files = self._old_recorder_files()
+            if old_files:
+                names = ", ".join(path.name for path in old_files)
+                raise FileExistsError(
+                    f"Data directory {self.params.data_path} contains output files of recording "
+                    f"devices from an earlier run: {names}. Set overwrite_files=True to delete "
+                    "them, or use a different data_path."
+                )
+            return
+
+        if nest.Rank() == 0:
+            old_files = self._old_recorder_files()
+            for path in old_files:
+                path.unlink()
+            if old_files:
+                print(
+                    f"Removed {len(old_files)} output files of recording devices from an earlier "
+                    f"run from {self.params.data_path}:"
+                )
+                for path in old_files:
+                    print(f"  {path.name}")
+
+        nest.SyncProcesses()
 
     def _setup_nest(self):
         """Initializes the NEST kernel.
