@@ -1,5 +1,6 @@
 """Unit tests for the Pydantic parameter workflow."""
 
+import warnings
 from pathlib import Path
 
 import numpy as np
@@ -673,6 +674,151 @@ def test_delay_th_mean_matches_delay_exc_mean():
 
     params.delay_exc_mean = 2.0
     assert params.delay_th_mean == pytest.approx(2.0)
+
+
+def test_delay_th_cv_default():
+    assert Parameters().delay_th_cv == pytest.approx(0.5)
+
+
+def test_delay_th_cv_is_independent_of_delay_cv():
+    params = Parameters(delay_cv=0.2, delay_th_cv=0.7)
+
+    assert params.delay_th_cv == pytest.approx(0.7)
+
+    params.delay_cv = 0.9
+    assert params.delay_th_cv == pytest.approx(0.7)
+
+
+def test_negative_delay_th_cv_is_rejected():
+    with pytest.raises(ValidationError, match="delay_th_cv"):
+        Parameters(delay_th_cv=-0.1)
+
+
+# ---------------------------------------------------------------------------
+# delay distribution
+# ---------------------------------------------------------------------------
+
+DELAY_DISTRIBUTIONS = ["truncated_normal", "lognormal", "exponential"]
+
+
+def test_delay_distribution_default():
+    assert Parameters().delay_distribution == "truncated_normal"
+
+
+@pytest.mark.parametrize("distribution", DELAY_DISTRIBUTIONS)
+def test_valid_delay_distribution(distribution):
+    """All supported names are accepted at construction and on assignment."""
+
+    # the exponential with the default delay_cv warns; that is tested separately
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        assert Parameters(delay_distribution=distribution).delay_distribution == distribution
+
+        params = Parameters()
+        params.delay_distribution = distribution
+        assert params.delay_distribution == distribution
+
+
+def test_invalid_delay_distribution_is_rejected():
+    with pytest.raises(ValidationError, match="delay_distribution"):
+        Parameters(delay_distribution="gamma")
+
+
+def test_invalid_delay_distribution_assignment_is_rejected_and_reverted():
+    params = Parameters(delay_distribution="lognormal")
+
+    with pytest.raises(ValidationError, match="delay_distribution"):
+        params.delay_distribution = "gamma"
+
+    assert params.delay_distribution == "lognormal"
+
+
+@pytest.mark.parametrize("delay_cv", [0.0, 0.5, 2.0])
+def test_exponential_delays_with_cv_not_one_warn(delay_cv):
+    """The exponential has a fixed CV of 1, so another delay_cv triggers a warning."""
+
+    with pytest.warns(UserWarning, match="delay_cv"):
+        Parameters(delay_distribution="exponential", delay_cv=delay_cv)
+
+
+def test_exponential_delays_warn_on_assignment():
+    params = Parameters()
+
+    with pytest.warns(UserWarning, match="delay_cv"):
+        params.delay_distribution = "exponential"
+
+    with pytest.warns(UserWarning, match="delay_cv"):
+        params.delay_cv = 0.3
+
+
+def test_exponential_delays_do_not_warn_on_unrelated_assignment():
+    """Only construction and assignments to delay_distribution or delay_cv are checked."""
+
+    with pytest.warns(UserWarning, match="delay_cv"):
+        params = Parameters(delay_distribution="exponential")
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        params.N_scaling = 0.1
+        params.delay_cv = 1.0
+        params.delay_distribution = "lognormal"
+
+
+@pytest.mark.parametrize(
+    "distribution, delay_cv",
+    [
+        ("exponential", 1.0),
+        ("truncated_normal", 0.5),
+        ("truncated_normal", 1.0),
+        ("lognormal", 0.5),
+        ("lognormal", 1.0),
+    ],
+)
+def test_no_delay_warning_otherwise(distribution, delay_cv):
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        Parameters(delay_distribution=distribution, delay_cv=delay_cv)
+
+
+@pytest.mark.parametrize("delay_th_cv", [0.0, 0.5, 2.0])
+def test_exponential_delays_do_not_warn_on_delay_th_cv(delay_th_cv):
+    """delay_th_cv applies to the thalamocortical delays only, so it never triggers the warning."""
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        params = Parameters(delay_distribution="exponential", delay_cv=1.0, delay_th_cv=delay_th_cv)
+        params.delay_th_cv = 0.3
+
+
+def test_delay_distribution_from_yaml(tmp_path):
+    f = tmp_path / "p.yaml"
+    f.write_text("delay_distribution: lognormal\n")
+
+    assert Parameters.from_yaml(f).delay_distribution == "lognormal"
+
+
+def test_invalid_delay_distribution_from_yaml_is_rejected(tmp_path):
+    f = tmp_path / "p.yaml"
+    f.write_text("delay_distribution: gamma\n")
+
+    with pytest.raises(ValidationError, match="delay_distribution"):
+        Parameters.from_yaml(f)
+
+
+def test_generated_template_contains_delay_distribution(tmp_path):
+    from microcircuit.parameter_definitions import generate_example_config
+
+    f = tmp_path / "template.yaml"
+    generate_example_config(f)
+
+    assert "# delay_distribution: truncated_normal\n" in f.read_text()
+
+
+def test_delay_distribution_is_serialized():
+    params = Parameters(delay_distribution="lognormal")
+
+    assert params.model_dump()["delay_distribution"] == "lognormal"
+    assert '"delay_distribution":"lognormal"' in params.model_dump_json()
 
 
 @pytest.mark.parametrize(

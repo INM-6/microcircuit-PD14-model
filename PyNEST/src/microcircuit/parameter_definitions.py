@@ -38,16 +38,44 @@ loading user-defined parameters from a YAML file, the computed fields are automa
 ####################################
 
 import os
+import sys
+import warnings
 from importlib.resources import files
 from pathlib import Path
 from typing import Annotated, ClassVar, Literal
 
 import numpy as np
 import rich
-from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationInfo,
+    computed_field,
+    field_validator,
+    model_validator,
+)
 from ruamel.yaml import YAML
 
 import microcircuit.helpers as helpers
+
+
+def _user_stacklevel() -> int:
+    """
+    Returns the `stacklevel` for `warnings.warn()` that attributes a warning raised in a
+    validator to the first caller outside this module and pydantic, i.e., to the user code
+    that constructed or modified the parameters.
+    """
+
+    frame = sys._getframe(1)  # caller of this function, i.e., the validator
+    level = 1
+    while frame is not None:
+        filename = frame.f_code.co_filename
+        if filename != __file__ and f"{os.sep}pydantic{os.sep}" not in filename:
+            return level
+        frame = frame.f_back
+        level += 1
+    return 1
 
 
 class Parameters(BaseModel):
@@ -355,12 +383,31 @@ class Parameters(BaseModel):
         default=0.5,
         ge=0,
         description=(
-            r"Coefficient of variation of delay distributions "
-            r"(ratio between standard deviation and mean)."
+            r"Coefficient of variation of the distributions of spike transmission delays of "
+            r"recurrent connections (ratio between standard deviation and mean). Ignored for "
+            r"`delay_distribution='exponential'`."
         ),
         json_schema_extra={
             "unit": "",
             "latex": r"$\text{CV}_\text{d}$",
+            "section": r"synapse",
+        },
+    )
+
+    delay_distribution: Literal["truncated_normal", "lognormal", "exponential"] = Field(
+        default="truncated_normal",
+        description=(
+            r"Type of distribution of spike transmission delays of recurrent connections "
+            r"('truncated_normal', 'lognormal' or 'exponential'). All types are truncated "
+            r"below at half the simulation resolution (by redrawing), so that the minimal delay "
+            r"equals the resolution. Mean and CV refer to the distribution before truncation. "
+            r"'exponential' has a fixed CV of 1 and ignores `delay_cv`. "
+            r"Thalamocortical delays always follow a truncated normal distribution "
+            r"(with CV `delay_th_cv`)."
+        ),
+        json_schema_extra={
+            "unit": "",
+            "latex": r"delay\_distribution",
             "section": r"synapse",
         },
     )
@@ -501,6 +548,21 @@ class Parameters(BaseModel):
         json_schema_extra={
             "unit": "",
             "latex": r"$C_{y,\mathcal{T}}$",
+            "section": r"stimulus",
+        },
+    )
+
+    delay_th_cv: float = Field(
+        default=0.5,
+        ge=0,
+        description=(
+            r"Coefficient of variation of the (truncated normal) distribution of spike "
+            r"transmission delays of thalamocortical connections (ratio between standard "
+            r"deviation and mean `delay_th_mean`)."
+        ),
+        json_schema_extra={
+            "unit": "",
+            "latex": r"$\text{CV}_{\text{d},\mathcal{T}}$",
             "section": r"stimulus",
         },
     )
@@ -763,6 +825,35 @@ class Parameters(BaseModel):
                 f"N_scaling has to be larger than {0.5 / full_num_neurons.min():.3g}."
             )
         return data
+
+    @field_validator("delay_cv", "delay_distribution")
+    @classmethod
+    def _warn_exponential_delay_cv(cls, value, info: ValidationInfo):
+        """
+        Warns if exponentially distributed delays are combined with `delay_cv` != 1.
+
+        The exponential distribution has a fixed coefficient of variation of 1, so `delay_cv`
+        is ignored. (The thalamocortical delays are controlled separately by `delay_th_cv`.)
+
+        Implemented as a field validator (not a model validator), so that the check runs only
+        at construction and when one of the two fields is assigned, but not on assignments to
+        unrelated fields. At construction, `delay_cv` is validated before `delay_distribution`
+        (field order), so the check is done by the `delay_distribution` validator; on
+        assignment, `info.data` holds the current values of all other fields.
+        """
+
+        current = {**info.data, info.field_name: value}
+        delay_distribution = current.get("delay_distribution")
+        delay_cv = current.get("delay_cv")
+
+        if delay_distribution == "exponential" and delay_cv is not None and delay_cv != 1:
+            warnings.warn(
+                f"delay_distribution='exponential' has a fixed coefficient of variation of 1; "
+                f"delay_cv={delay_cv} is ignored (set delay_cv=1 to silence this warning).",
+                UserWarning,
+                stacklevel=_user_stacklevel(),
+            )
+        return value
 
     @computed_field(
         description=r"Number of local cortical populations.",

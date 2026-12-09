@@ -142,9 +142,15 @@ K_scaling: 0.2
 # section: synapse
 
 # delay_cv: 0.5
-# Coefficient of variation of delay distributions (ratio between standard deviation and mean).
+# Coefficient of variation of the distributions of spike transmission delays of recurrent connections (ratio between standard deviation and mean). Ignored for `delay_distribution='exponential'`.
 # unit: 
 # LaTeX: $\text{CV}_\text{d}$
+# section: synapse
+
+# delay_distribution: truncated_normal
+# Type of distribution of spike transmission delays of recurrent connections ('truncated_normal', 'lognormal' or 'exponential'). All types are truncated below at half the simulation resolution (by redrawing), so that the minimal delay equals the resolution. Mean and CV refer to the distribution before truncation. 'exponential' has a fixed CV of 1 and ignores `delay_cv`. Thalamocortical delays always follow a truncated normal distribution (with CV `delay_th_cv`).
+# unit: 
+# LaTeX: delay\_distribution
 # section: synapse
 
 # V0_type: optimized
@@ -211,6 +217,12 @@ K_scaling: 0.2
 # Probabilities of connections from the thalamus to each cortical populations $y$ (same order as in `populations`).
 # unit: 
 # LaTeX: $C_{y,\mathcal{T}}$
+# section: stimulus
+
+# delay_th_cv: 0.5
+# Coefficient of variation of the (truncated normal) distribution of spike transmission delays of thalamocortical connections (ratio between standard deviation and mean `delay_th_mean`).
+# unit: 
+# LaTeX: $\text{CV}_{\text{d},\mathcal{T}}$
 # section: stimulus
 
 # dc_transient: False

@@ -51,6 +51,67 @@ def _normal(mean, std):
     return nest.random.normal(mean=mean, std=std)
 
 
+def _delay_distribution_params(distribution, mean, cv):
+    """
+    Maps the mean and the coefficient of variation of a delay distribution to the native
+    parameters of the respective NEST distribution.
+
+    Mean and coefficient of variation refer to the untruncated distribution. This is the only
+    place where this mapping is defined.
+
+    Parameters
+    ----------
+    distribution: str
+        Type of delay distribution ('truncated_normal', 'lognormal' or 'exponential').
+    mean: float
+        Mean delay (in ms) of the untruncated distribution.
+    cv: float
+        Coefficient of variation of the untruncated distribution. Ignored for 'exponential',
+        which has a fixed coefficient of variation of 1.
+
+    Returns
+    -------
+    dict
+        'truncated_normal': {'mean', 'std'} of the normal distribution.
+        'lognormal': {'mean', 'std'} of the underlying normal distribution, as expected by
+        `nest.random.lognormal()`.
+        'exponential': {'beta'}, the scale (= mean) of the exponential distribution.
+    """
+
+    if distribution == "truncated_normal":
+        return {"mean": mean, "std": mean * cv}
+    if distribution == "lognormal":
+        sigma2 = np.log1p(cv**2)
+        return {"mean": np.log(mean) - sigma2 / 2, "std": np.sqrt(sigma2)}
+    if distribution == "exponential":
+        return {"beta": mean}
+    raise ValueError(
+        f"Unknown delay distribution '{distribution}'. "
+        "Choose 'truncated_normal', 'lognormal' or 'exponential'."
+    )
+
+
+def _delay_distribution(distribution, mean, cv):
+    """
+    Returns a NEST parameter drawing delays from the given type of distribution with the given
+    mean and coefficient of variation (both referring to the untruncated distribution).
+
+    For 'truncated_normal' and 'lognormal' with cv == 0, a constant parameter with value
+    `mean` is returned. 'exponential' always draws and ignores `cv`. Truncation is left to
+    the caller (`nest.math.redraw()`).
+    """
+
+    params = _delay_distribution_params(distribution, mean, cv)
+
+    if distribution == "truncated_normal":
+        return _normal(**params)
+    if distribution == "lognormal":
+        if params["std"] == 0:
+            return nest.CreateParameter("constant", {"value": mean})
+        return nest.random.lognormal(**params)
+    return nest.random.exponential(**params)
+
+
 class Model:
     """
     Model class for the microcircuit.
@@ -418,9 +479,10 @@ class Model:
         for i, target_pop in enumerate(self.pops):
             for j, source_pop in enumerate(self.pops):
                 delay = nest.math.redraw(
-                    _normal(
+                    _delay_distribution(
+                        self.params.delay_distribution,
                         mean=delay_matrix_mean[i][j],
-                        std=delay_matrix_mean[i][j] * self.params.delay_cv,
+                        cv=self.params.delay_cv,
                     ),
                     # resulting minimum delay is equal to resolution, see:
                     # https://nest-simulator.readthedocs.io/en/latest/nest_behavior
@@ -529,7 +591,7 @@ class Model:
                 "delay": nest.math.redraw(
                     _normal(
                         mean=self.params.delay_th_mean,
-                        std=self.params.delay_th_mean * self.params.delay_cv,
+                        std=self.params.delay_th_mean * self.params.delay_th_cv,
                     ),
                     # resulting minimum delay is equal to resolution, see:
                     # https://nest-simulator.readthedocs.io/en/latest/nest_behavior
