@@ -20,6 +20,7 @@ import pytest
 
 ## import model implementation
 import microcircuit
+from microcircuit import helpers
 from microcircuit.model import Model
 
 ## import parameter definitions
@@ -203,6 +204,51 @@ def test_removing_old_recorder_files_keeps_other_files(tmp_path):
 
     assert not any(path.exists() for path in recorder_files)
     assert all(path.is_file() for path in other_files)
+
+
+def test_get_recorder_files_matches_nest_file_names(tmp_path):
+    """Only files ``<label>-*.dat`` are recorder files; a label with a node ID is not a prefix."""
+
+    recorder_files = ["spike_recorder-77170-0.dat", "spike_recorder-77170-1.dat"]
+    other_recorder_files = ["spike_recorder-771701-0.dat", "voltmeter-77170-0.dat"]
+    other_files = [
+        "spike_recorder.dat",
+        "spike_recorder_old.dat",
+        "spike_recorder-77170-0.dat.bak",
+        "my_spike_recorder-77170-0.dat",
+        "population_nodeids.dat",
+    ]
+    for name in recorder_files + other_recorder_files + other_files:
+        (tmp_path / name).write_text("")
+
+    assert helpers.get_recorder_files(tmp_path, "spike_recorder") == sorted(
+        recorder_files + ["spike_recorder-771701-0.dat"]
+    )
+    assert helpers.get_recorder_files(tmp_path, "spike_recorder-77170") == recorder_files
+    assert helpers.get_data_file_list(tmp_path, "spike_recorder-77170") == recorder_files
+
+
+def test_evaluation_ignores_files_kept_by_clean_up(tmp_path):
+    """Files that the clean-up of recorder files leaves in place are not read in the evaluation.
+
+    Clean-up and evaluation use the same file name pattern, so a file such as
+    ``spike_recorder.dat`` neither is deleted nor breaks the evaluation.
+    """
+
+    decoys = [
+        tmp_path / "spike_recorder.dat",
+        tmp_path / "spike_recorder_old.dat",
+        tmp_path / "spike_recorder_notes.txt",
+    ]
+    for path in decoys:
+        path.write_text("not a recorder file\n")
+
+    model = run_and_evaluate(tmp_path, rec_dev=["spike_recorder"], scaling=0.05)
+
+    assert all(path.is_file() for path in decoys)
+    assert recorder_node_ids(tmp_path, "spike_recorder") == model.spike_recorders.tolist()
+    assert (tmp_path / "raster_plot.png").is_file()
+    assert (tmp_path / "box_plot.png").is_file()
 
 
 @pytest.mark.parametrize(

@@ -554,13 +554,12 @@ def _gather_metadata(path, name):
     # load filenames
     sd_files = []
     sd_names = []
-    for fn in sorted(p.name for p in Path(path).iterdir()):
-        if fn.startswith(name):
-            sd_files.append(fn)
-            # spike recorder name and its ID
-            fnsplit = "-".join(fn.split("-")[:-1])
-            if fnsplit not in sd_names:
-                sd_names.append(fnsplit)
+    for fn in get_recorder_files(path, name):
+        sd_files.append(fn)
+        # spike recorder name and its ID
+        fnsplit = "-".join(fn.split("-")[:-1])
+        if fnsplit not in sd_names:
+            sd_names.append(fnsplit)
 
     # load node IDs
     node_idfile = open(Path(path) / "population_nodeids.dat", "r")
@@ -616,10 +615,39 @@ def _load_spike_times(path, name, begin, end):
 #########################################################################
 
 
+def get_recorder_files(path, label):
+    """Returns the sorted names of the recorder output files of ``label`` in ``path``.
+
+    NEST names these files ``<label>-<node_id>-<vp>.dat``. Only files matching
+    ``<label>-*.dat`` are returned, so files such as ``spike_recorder.dat`` or
+    ``spike_recorder_old.dat`` are ignored. ``label`` may include a node ID, e.g.
+    ``spike_recorder-77170``; it then does not match files of recorders with longer node IDs
+    such as ``spike_recorder-771701-0.dat``.
+
+    Arguments
+    ---------
+    path:           str or pathlib.Path
+                    Path to folder containing recorder files.
+
+    label:          str
+                    Recorder file label (file name root).
+
+    Returns
+    -------
+    files:          list(str)
+                    Sorted list of file names
+    """
+
+    return sorted(p.name for p in Path(path).glob(f"{label}-*.dat"))
+
+
+#########################################################################
+
+
 def get_data_file_list(path, label):
     """
-    Searches for files with extension "*.dat" in directory "path" with names starting with "label",
-    and returns list of file names.
+    Searches for recorder output files ``<label>-*.dat`` in directory "path" (see
+    ``get_recorder_files()``), and returns list of file names.
 
     Arguments
     ---------
@@ -635,14 +663,9 @@ def get_data_file_list(path, label):
                     List of file names
     """
 
-    ## get list of files names
-    files = []
-    for file_name in (p.name for p in Path(path).iterdir()):
-        if file_name.endswith(".dat") and file_name.startswith(label):
-            files += [file_name]
-    files.sort()
+    files = get_recorder_files(path, label)
 
-    assert len(files) > 0, f'No files of type "{label}*.dat" found in path "{path}".'
+    assert len(files) > 0, f'No files of type "{label}-*.dat" found in path "{path}".'
 
     return files
 

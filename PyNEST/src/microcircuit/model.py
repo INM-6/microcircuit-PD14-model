@@ -300,16 +300,18 @@ class Model:
         helpers.message("")
 
     def _old_recorder_files(self):
-        """Returns the sorted paths of recorder output files in ``params.data_path``.
+        """Returns the paths of recorder output files in ``params.data_path``, sorted by label and name.
 
-        The file names follow the labels set in ``_create_recording_devices()``.
+        The file names follow the labels set in ``_create_recording_devices()``. The same
+        pattern (``helpers.get_recorder_files()``) is used to read the files in the evaluation, so
+        that exactly the files that would be read are removed.
         """
 
-        return sorted(
-            path
+        return [
+            self.params.data_path / name
             for label in RECORDER_LABELS
-            for path in self.params.data_path.glob(f"{label}-*.dat")
-        )
+            for name in helpers.get_recorder_files(self.params.data_path, label)
+        ]
 
     def _remove_old_recorder_files(self):
         """Removes output files of recording devices of earlier runs from ``params.data_path``.
