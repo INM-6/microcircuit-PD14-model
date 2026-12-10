@@ -274,12 +274,17 @@ class Model:
 
         All MPI ranks create the directory, so that none of them writes to it before it exists.
 
-        If the directory already existed, output files of recording devices from earlier runs
-        (``spike_recorder-*.dat``, ``voltmeter-*.dat``) are removed. NEST names these files after
+        Output files of recording devices from earlier runs (``spike_recorder-*.dat``,
+        ``voltmeter-*.dat``) are removed. NEST names these files after
         the node IDs of the devices, which change with the network size, so a new run does not
         necessarily overwrite them. Left in place, they would be mixed with the data of the new
         run during the evaluation. The files are deleted only if ``params.overwrite_files`` is
         ``True``; otherwise a ``FileExistsError`` is raised. Other files are left alone.
+
+        The removal runs on every call, also for a newly created (empty) directory, where it finds
+        nothing. It ends with a barrier for all MPI ranks, and whether the directory existed is
+        decided by each rank separately: another rank may have created it already. Making the
+        removal depend on ``existed`` would let some ranks wait at the barrier while others skip it.
         """
 
         data_path = self.params.data_path
@@ -294,8 +299,8 @@ class Model:
             parts = [f"Data directory {data_path} has been created."]
         helpers.message(" ".join(parts))
 
-        if existed:
-            self._remove_old_recorder_files()
+        # Not conditional on `existed`: all ranks must reach the barrier in this call.
+        self._remove_old_recorder_files()
 
         helpers.message("")
 

@@ -206,6 +206,45 @@ def test_removing_old_recorder_files_keeps_other_files(tmp_path):
     assert all(path.is_file() for path in other_files)
 
 
+@pytest.mark.parametrize("state", ["new", "empty", "old_files"])
+def test_all_ranks_reach_barrier_after_removing_old_files(tmp_path, monkeypatch, state):
+    """The MPI barrier after removing old recorder files is reached whether or not the data
+    directory existed.
+
+    Whether the directory existed is decided by each rank separately; under MPI, another rank may
+    have created it already. If the barrier depended on it, some ranks could wait at the barrier
+    while others skip it, and the simulation would hang.
+    """
+
+    data_path = tmp_path / "data"
+    if state != "new":
+        data_path.mkdir()
+    if state == "old_files":
+        (data_path / "spike_recorder-1-0.dat").write_text("")
+
+    calls = []
+
+    class NestSpy:
+        """Forwards to ``nest``, but counts the calls of ``SyncProcesses()``.
+
+        ``nest`` does not allow setting its attributes, so the module is replaced instead.
+        """
+
+        def __getattr__(self, name):
+            return getattr(nest, name)
+
+        def SyncProcesses(self):
+            calls.append(True)
+            nest.SyncProcesses()
+
+    monkeypatch.setattr(microcircuit.model, "nest", NestSpy())
+
+    Model(Parameters(data_path=data_path, print_time=False))
+
+    assert len(calls) == 1
+    assert list(data_path.glob("spike_recorder-*.dat")) == []
+
+
 def test_get_recorder_files_matches_nest_file_names(tmp_path):
     """Only files ``<label>-*.dat`` are recorder files; a label with a node ID is not a prefix."""
 
