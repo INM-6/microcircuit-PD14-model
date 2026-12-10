@@ -298,7 +298,7 @@ data_path: data_scale_0.20
 # section: simulation
 
 # overwrite_files: True
-# If 'True' (default), existing files will be overwritten. If 'False', a NESTError is raised if the files already exist.
+# Handling of output files of recording devices ('spike_recorder-*.dat', 'voltmeter-*.dat') from an earlier run in 'data_path'. If 'True' (default), these files are deleted before the recording devices are created. If 'False', a FileExistsError is raised if such files exist. Other files in 'data_path' (e.g., 'params.json', plots) are overwritten in either case.
 # unit: 
 # LaTeX: overwrite\_files
 # section: simulation
