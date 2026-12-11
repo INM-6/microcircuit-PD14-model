@@ -719,8 +719,11 @@ class Parameters(BaseModel):
     overwrite_files: bool = Field(
         default=True,
         description=(
-            r"If 'True' (default), existing files will be overwritten. If 'False', a NESTError is "
-            r"raised if the files already exist."
+            r"Handling of output files of recording devices ('spike_recorder-*.dat', "
+            r"'voltmeter-*.dat') from an earlier run in 'data_path'. If 'True' (default), these "
+            r"files are deleted before the recording devices are created. If 'False', a "
+            r"FileExistsError is raised if such files exist. Other files in 'data_path' (e.g., "
+            r"'params.json', plots) are overwritten in either case."
         ),
         json_schema_extra={
             "unit": "",
