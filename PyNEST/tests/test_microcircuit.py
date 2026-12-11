@@ -206,14 +206,30 @@ def test_removing_old_recorder_files_keeps_other_files(tmp_path):
     assert all(path.is_file() for path in other_files)
 
 
-@pytest.mark.parametrize("state", ["new", "empty", "old_files"])
-def test_all_ranks_reach_barrier_after_removing_old_files(tmp_path, monkeypatch, state):
-    """The MPI barrier after removing old recorder files is reached whether or not the data
-    directory existed.
+@pytest.mark.parametrize(
+    "state, overwrite_files",
+    [
+        ("new", True),
+        ("empty", True),
+        ("old_files", True),
+        ("new", False),
+        ("empty", False),
+    ],
+)
+def test_all_ranks_reach_barrier_after_removing_old_files(
+    tmp_path, monkeypatch, state, overwrite_files
+):
+    """The MPI barrier after removing (or checking for) old recorder files is reached whether or
+    not the data directory existed, and whatever the value of ``overwrite_files``.
 
     Whether the directory existed is decided by each rank separately; under MPI, another rank may
     have created it already. If the barrier depended on it, some ranks could wait at the barrier
     while others skip it, and the simulation would hang.
+
+    With ``overwrite_files=False``, the barrier keeps a fast rank from creating new recorder files
+    before a slow rank has checked for old ones; the slow rank would otherwise raise a
+    ``FileExistsError`` alone. (With old files present, all ranks raise before the barrier; see
+    ``test_old_recorder_files_are_kept_without_overwrite``.)
     """
 
     data_path = tmp_path / "data"
@@ -239,7 +255,7 @@ def test_all_ranks_reach_barrier_after_removing_old_files(tmp_path, monkeypatch,
 
     monkeypatch.setattr(microcircuit.model, "nest", NestSpy())
 
-    Model(Parameters(data_path=data_path, print_time=False))
+    Model(Parameters(data_path=data_path, overwrite_files=overwrite_files, print_time=False))
 
     assert len(calls) == 1
     assert list(data_path.glob("spike_recorder-*.dat")) == []

@@ -323,8 +323,12 @@ class Model:
 
         With ``params.overwrite_files = False``, a ``FileExistsError`` is raised instead if such
         files exist. Nothing is deleted in this case, so all MPI ranks find the same files and
-        raise the error. Otherwise, the files are deleted on rank 0 only; all ranks then wait until
-        this is done, so that none of them creates new files before the old ones are gone.
+        raise the error. Otherwise, the files are deleted on rank 0 only.
+
+        In both cases, all ranks then wait at a barrier, so that none of them creates new
+        recorder files (in ``nest.Prepare()``) before every rank has finished the check or the
+        deletion. Without the barrier, with ``overwrite_files = False``, a slow rank could find
+        the new files of a fast rank and raise the error alone.
         """
 
         if not self.params.overwrite_files:
@@ -336,9 +340,7 @@ class Model:
                     f"devices from an earlier run: {names}. Set overwrite_files=True to delete "
                     "them, or use a different data_path."
                 )
-            return
-
-        if nest.Rank() == 0:
+        elif nest.Rank() == 0:
             old_files = self._old_recorder_files()
             for path in old_files:
                 path.unlink()
