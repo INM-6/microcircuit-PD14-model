@@ -373,6 +373,35 @@ class Model:
         helpers.message(f"RNG seed: {nest.rng_seed}")
         helpers.message(f"Total number of virtual processes: {nest.total_num_virtual_procs}")
 
+        self._check_nest_models()
+
+    def _check_nest_models(self):
+        """Checks that the selected neuron and synapse models are available in the installed NEST.
+
+        Without this check, a missing model would only be reported by NEST with an "unknown
+        model" error when the network is created or connected.
+
+        Raises
+        ------
+        ValueError
+            If ``params.neuron_model`` or ``params.synapse_model`` is not available.
+        """
+
+        if self.params.neuron_model not in nest.node_models:
+            raise ValueError(
+                f"Neuron model '{self.params.neuron_model}' is not available in NEST "
+                f"{nest.__version__}. 'iaf_psc_exp_hpc' is not part of a NEST release before "
+                "v3.12; install NEST from the main branch of "
+                "https://github.com/nest/nest-simulator, or use the default "
+                "`neuron_model: iaf_psc_exp`."
+            )
+
+        if self.params.synapse_model not in nest.synapse_models:
+            raise ValueError(
+                f"Synapse model '{self.params.synapse_model}' is not available in NEST "
+                f"{nest.__version__}. Use `synapse_model: static_synapse` instead."
+            )
+
     def _create_neuronal_populations(self):
         """Creates the neuronal populations.
 
@@ -392,11 +421,11 @@ class Model:
                 "tau_m": self.params.tau_m,
                 "tau_syn_ex": self.params.tau_syn,
                 "tau_syn_in": self.params.tau_syn,
-                # NEST's iaf_psc_exp kwarg is fixed as `E_L`, unlike renamed field
+                # NEST's kwarg (iaf_psc_exp and iaf_psc_exp_hpc) is fixed as `E_L`, unlike renamed field
                 "E_L": self.params.V_rest,
                 "V_th": self.params.V_th,
                 "V_reset": self.params.V_reset,
-                # NEST's iaf_psc_exp kwarg is fixed as `t_ref`, unlike renamed field
+                # NEST's kwarg (iaf_psc_exp and iaf_psc_exp_hpc) is fixed as `t_ref`, unlike renamed field
                 "t_ref": self.params.tau_ref,
                 "I_e": self.params.DC_amp[i],
             }
@@ -571,7 +600,7 @@ class Model:
                         w_max = np.inf
 
                     syn_dict = {
-                        "synapse_model": "static_synapse",
+                        "synapse_model": self.params.synapse_model,
                         "weight": nest.math.redraw(
                             _normal(
                                 mean=PSC_matrix_mean[i][j],
@@ -615,7 +644,7 @@ class Model:
             conn_dict_poisson = {"rule": "all_to_all"}
 
             syn_dict_poisson = {
-                "synapse_model": "static_synapse",
+                "synapse_model": self.params.synapse_model,
                 "weight": self.params.PSC_ext,
                 "delay": self.params.delay_CC,
             }
@@ -646,6 +675,7 @@ class Model:
             }
 
             syn_dict_th = {
+                "synapse_model": self.params.synapse_model,
                 "weight": nest.math.redraw(
                     _normal(
                         mean=self.params.weight_th,
