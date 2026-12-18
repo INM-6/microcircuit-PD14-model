@@ -161,7 +161,19 @@ Recent performance benchmarking results for the microcircuit model can be found 
 
 ## Implementation details
 
-This implementation uses the [`iaf_psc_exp`](https://nest-simulator.org/documentation/models/iaf_psc_exp.html) neuron and the [`static_synapse`](https://nest-simulator.org/documentation/models/static_synapse.html) synapse models provided in [NEST](https://www.nest-simulator.org/). 
+By default, this implementation uses the [`iaf_psc_exp`](https://nest-simulator.org/documentation/models/iaf_psc_exp.html) neuron and the [`static_synapse_hpc`](https://nest-simulator.org/documentation/models/static_synapse.html) synapse models provided in [NEST](https://www.nest-simulator.org/). 
+Both are available in all supported NEST releases.
+The neuron and synapse models can be selected with the parameters `neuron_model` and `synapse_model`, e.g., in the YAML parameter file:
+
+```yaml
+neuron_model: iaf_psc_exp_hpc   # default: iaf_psc_exp
+synapse_model: static_synapse   # default: static_synapse_hpc
+```
+
+The `_hpc` variants reduce the memory consumption and improve the performance of large-scale simulations; they have the same dynamics and parameters as their counterparts without the suffix. 
+Note that `iaf_psc_exp_hpc` is not part of a NEST release before NEST 3.12. 
+Until then, using it requires NEST to be [built from source](https://nest-simulator.org/documentation/installation/developer.html) from the `main` branch of the [NEST GitHub repository](https://github.com/nest/nest-simulator). 
+If a selected model is not available in the installed NEST, the model raises an error before the network is built.
 The network is connected according to the [`fixed_total_number`](https://nest-simulator.org/documentation/synapses/connectivity_concepts.html#random-fixed-total-number) connection rule in NEST. 
 The neuron dynamics is integrated in a time-driven manner using exact integration with a simulation step size `sim_resolution` [(Rotter & Diesmann, 1999)][1].
 

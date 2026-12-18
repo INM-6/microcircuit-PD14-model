@@ -19,3 +19,9 @@ print_time: false       # progress output slows down the simulation by about 10 
 local_num_threads: 4    # set to the number of available cores
 rng_seed: 55            # vary for repeated simulations
 data_path: data_benchmark
+
+# Neuron and synapse models (defaults: iaf_psc_exp, static_synapse_hpc).
+# iaf_psc_exp_hpc requires NEST built from the main branch of
+# https://github.com/nest/nest-simulator (not part of a NEST release before v3.12).
+# neuron_model: iaf_psc_exp_hpc
+# synapse_model: static_synapse
