@@ -231,11 +231,14 @@ class Parameters(BaseModel):
     ###################################
     ## neuron parameters
 
-    neuron_model: Literal["iaf_psc_exp"] = Field(
+    neuron_model: Literal["iaf_psc_exp", "iaf_psc_exp_hpc"] = Field(
         default="iaf_psc_exp",
         description=(
-            r"NEST neuron model name. Only 'iaf_psc_exp' is supported: the model passes parameters "
-            r"specific to this neuron model, and the conversion of PSPs to PSCs assumes exponential "
+            r"NEST neuron model name. 'iaf_psc_exp' (default) or 'iaf_psc_exp_hpc'. "
+            r"'iaf_psc_exp_hpc' is not part of a NEST release before v3.12; until then, it "
+            r"requires NEST built from the main branch of the NEST GitHub repository. "
+            r"Both are leaky integrate-and-fire neurons with exponential postsynaptic currents "
+            r"and accept the same parameters; the conversion of PSPs to PSCs assumes exponential "
             r"postsynaptic currents."
         ),
         json_schema_extra={
@@ -310,6 +313,20 @@ class Parameters(BaseModel):
 
     ###################################
     ## synapse parameters
+
+    synapse_model: Literal["static_synapse_hpc", "static_synapse"] = Field(
+        default="static_synapse_hpc",
+        description=(
+            r"NEST synapse model name. 'static_synapse_hpc' (default) or 'static_synapse'. "
+            r"Used for all connections onto the cortical populations (recurrent, Poisson "
+            r"background and thalamic input)."
+        ),
+        json_schema_extra={
+            "unit": "",
+            "latex": r"synapse\_model",
+            "section": r"synapse",
+        },
+    )
 
     weight_exc_mean: float = Field(
         default=0.15,

@@ -396,6 +396,119 @@ def test_run_from_yaml(tmp_path):
 
 
 ###############################################################################
+## neuron and synapse models
+
+HPC_NEURON_AVAILABLE = "iaf_psc_exp_hpc" in nest.node_models
+
+
+@pytest.mark.parametrize("synapse_model", ["static_synapse_hpc", "static_synapse"])
+def test_synapse_model_is_used_for_all_inputs(tmp_path, synapse_model):
+    """The selected synapse model is used for the recurrent, Poisson background and thalamic
+    connections, i.e., for all connections onto the cortical populations."""
+
+    params = Parameters(
+        data_path=tmp_path,
+        rec_dev=[],
+        N_scaling=0.05,
+        K_scaling=0.05,
+        CC_type="poisson",
+        thalamic_input=True,
+        print_time=False,
+        synapse_model=synapse_model,
+    )
+
+    model = Model(params)
+    model.create_nodes()
+    model.connect()
+
+    sources = {
+        "recurrent": model.pops[0],
+        "poisson_bg": model.poisson_bg_input,
+        "thalamic": model.thalamic_population,
+    }
+    for name, source in sources.items():
+        # L4E (index 2) receives input from all three sources
+        conns = nest.GetConnections(source=source, target=model.pops[2])
+        assert len(conns) > 0, name
+        assert set(conns.get("synapse_model")) == {synapse_model}, name
+
+
+def _nest_without(attribute, model_name):
+    """Returns a proxy of ``nest`` whose ``attribute`` (``node_models`` or ``synapse_models``)
+    lacks ``model_name``.
+
+    ``nest`` does not allow setting its attributes, so the module is replaced instead.
+    """
+
+    class NestProxy:
+        def __getattr__(self, name):
+            value = getattr(nest, name)
+            if name == attribute:
+                return tuple(m for m in value if m != model_name)
+            return value
+
+    return NestProxy()
+
+
+@pytest.mark.parametrize(
+    ("attribute", "field_name", "model_name"),
+    [
+        ("node_models", "neuron_model", "iaf_psc_exp_hpc"),
+        ("synapse_models", "synapse_model", "static_synapse_hpc"),
+    ],
+)
+def test_unavailable_model_raises(tmp_path, monkeypatch, attribute, field_name, model_name):
+    """A clear error is raised before the network is built if a selected model is not
+    available in the installed NEST."""
+
+    monkeypatch.setattr(microcircuit.model, "nest", _nest_without(attribute, model_name))
+
+    params = Parameters(data_path=tmp_path, print_time=False, **{field_name: model_name})
+
+    with pytest.raises(ValueError, match=model_name):
+        Model(params)
+
+
+@pytest.mark.parametrize(
+    ("neuron_model", "synapse_model"),
+    [
+        ("iaf_psc_exp", "static_synapse_hpc"),
+        ("iaf_psc_exp", "static_synapse"),
+        pytest.param(
+            "iaf_psc_exp_hpc",
+            "static_synapse_hpc",
+            marks=pytest.mark.skipif(
+                not HPC_NEURON_AVAILABLE,
+                reason="iaf_psc_exp_hpc is not available in the installed NEST",
+            ),
+        ),
+        pytest.param(
+            "iaf_psc_exp_hpc",
+            "static_synapse",
+            marks=pytest.mark.skipif(
+                not HPC_NEURON_AVAILABLE,
+                reason="iaf_psc_exp_hpc is not available in the installed NEST",
+            ),
+        ),
+    ],
+)
+def test_simulation_with_neuron_and_synapse_model(tmp_path, neuron_model, synapse_model):
+    """The model can be built and simulated with each combination of neuron and synapse model."""
+
+    model = run_and_evaluate(
+        tmp_path,
+        rec_dev=["spike_recorder"],
+        scaling=0.05,
+        thalamic_input=True,
+        neuron_model=neuron_model,
+        synapse_model=synapse_model,
+    )
+
+    for pop in model.pops:
+        assert set(np.atleast_1d(pop.get("model"))) == {neuron_model}
+
+
+###############################################################################
 ## delay distributions of the recurrent connections
 
 DELAY_DISTRIBUTIONS = ["truncated_normal", "lognormal", "exponential"]

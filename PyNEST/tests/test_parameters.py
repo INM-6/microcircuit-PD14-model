@@ -329,6 +329,8 @@ def test_simulation_parameters_are_serializable():
         ("tau_ref", 0.0),
         ("tau_ref", -1.0),
         ("neuron_model", "iaf_psc_alpha"),
+        ("synapse_model", "stdp_synapse"),
+        ("synapse_model", "static_synapse_lbl"),
     ],
 )
 def test_invalid_neuron_assignment_is_rejected(field_name, invalid_value):
@@ -336,6 +338,31 @@ def test_invalid_neuron_assignment_is_rejected(field_name, invalid_value):
 
     with pytest.raises(ValidationError):
         setattr(params, field_name, invalid_value)
+
+
+def test_neuron_and_synapse_model_defaults():
+    params = Parameters()
+
+    assert params.neuron_model == "iaf_psc_exp"
+    assert params.synapse_model == "static_synapse_hpc"
+
+
+@pytest.mark.parametrize(
+    ("field_name", "value"),
+    [
+        ("neuron_model", "iaf_psc_exp"),
+        ("neuron_model", "iaf_psc_exp_hpc"),
+        ("synapse_model", "static_synapse_hpc"),
+        ("synapse_model", "static_synapse"),
+    ],
+)
+def test_valid_model_selection_is_accepted(field_name, value):
+    params = Parameters(**{field_name: value})
+    assert getattr(params, field_name) == value
+
+    params = Parameters()
+    setattr(params, field_name, value)
+    assert getattr(params, field_name) == value
 
 
 ## derived (secondary) parameters

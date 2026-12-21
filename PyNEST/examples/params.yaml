@@ -64,7 +64,7 @@ K_scaling: 0.2
 # section: network
 
 # neuron_model: iaf_psc_exp
-# NEST neuron model name. Only 'iaf_psc_exp' is supported: the model passes parameters specific to this neuron model, and the conversion of PSPs to PSCs assumes exponential postsynaptic currents.
+# NEST neuron model name. 'iaf_psc_exp' (default) or 'iaf_psc_exp_hpc'. 'iaf_psc_exp_hpc' is not part of a NEST release before v3.12; until then, it requires NEST built from the main branch of the NEST GitHub repository. Both are leaky integrate-and-fire neurons with exponential postsynaptic currents and accept the same parameters; the conversion of PSPs to PSCs assumes exponential postsynaptic currents.
 # unit: 
 # LaTeX: neuron\_model
 # section: neuron
@@ -104,6 +104,12 @@ K_scaling: 0.2
 # unit: ms
 # LaTeX: $\tau_\text{ref}$
 # section: neuron
+
+# synapse_model: static_synapse_hpc
+# NEST synapse model name. 'static_synapse_hpc' (default) or 'static_synapse'. Used for all connections onto the cortical populations (recurrent, Poisson background and thalamic input).
+# unit: 
+# LaTeX: synapse\_model
+# section: synapse
 
 # weight_exc_mean: 0.15
 # Mean weight of excitatory synapses (PSP amplitude).
