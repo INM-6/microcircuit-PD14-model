@@ -807,6 +807,13 @@ $y\in\left\{\mathcal{E}_{23},\mathcal{E}_{4},\mathcal{E}_{5},\mathcal{E}_{6},\ma
   \end{equation}
   (see remark \ref{remark:dc_scaling_constraints}).
   For more details and other scaling methods, see \citep{Albada15}.
+  \par
+  Thalamocortical inputs are scaled differently.
+  The number $N_\mathcal{T}$ of thalamic neurons is not scaled, and the total number of thalamocortical connections is scaled by $\alpha_K$ only, $Q_{y\mathcal{T}}^*=\alpha_K Q_{y\mathcal{T}}$, while the size of the postsynaptic population is scaled by $\alpha_N$ (\texttt{N\_scaling}).
+  The thalamic in-degree therefore becomes $K_{y\mathcal{T}}^*=(\alpha_K/\alpha_N)\,K_{y\mathcal{T}}$.
+  For $\alpha_N=\alpha_K$, as in the example configurations, it keeps its full-scale value, and so does the fraction $K_{y\mathcal{T}}^*/N_\mathcal{T}$ of thalamic neurons sampled by a cortical neuron, which determines the shared thalamic input of pairs of cortical neurons.
+  Together with the weights $\bar{I}_{y\mathcal{T}}^*=\bar{I}_{y\mathcal{T}}/\sqrt{\alpha_K}$, the mean and the variance of the thalamic input to a neuron in population $y$ are multiplied by $\sqrt{\alpha_K}/\alpha_N$ and $1/\alpha_N$, respectively, and no compensating current is added.
+  A downscaled network hence receives a stronger thalamic stimulus than the full-scale model; for $\alpha_N=\alpha_K=0.2$, the variance of the thalamic input is five times and its mean about 2.2 times the full-scale value.
 %%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \item \label{remark:cortico_cortical_dc}
