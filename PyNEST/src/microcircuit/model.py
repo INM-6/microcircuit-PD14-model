@@ -27,13 +27,30 @@
 Main file of the microcircuit defining the ``Model`` class with functions to build and simulate the network.
 """
 
-import os
 import warnings
+from importlib import metadata
 
 import nest
 import numpy as np
 
 from microcircuit import helpers
+
+
+def _write_requirements(path):
+    """Write ``name==version`` of every distribution installed for the running interpreter.
+
+    Unlike ``pip freeze`` called through the shell, this records the environment that
+    runs the simulation even when the ``pip`` found on ``PATH`` belongs to another
+    interpreter or is missing (e.g. in environments created by ``uv``), and it does
+    not depend on shell quoting of ``path``.
+    """
+    names = {}
+    for dist in metadata.distributions():
+        name = dist.metadata["Name"]
+        if name:
+            names.setdefault(name.lower(), f"{name}=={dist.version}")
+    path.write_text("".join(f"{line}\n" for _, line in sorted(names.items())))
+
 
 # labels (file name prefixes) of the recording devices created in
 # Model._create_recording_devices(); used to find output files of earlier runs
@@ -204,8 +221,8 @@ class Model:
 
         helpers.dict2json(nodes, self.params.data_path / "nodes.json")
 
-        # python packages and versions
-        os.system(f"pip freeze > {self.params.data_path / 'requirements.txt'}")
+        # python packages and versions of the running interpreter
+        _write_requirements(self.params.data_path / "requirements.txt")
 
         # store system metadata
         # os.system('cd %s; gathermetadata system_metadata' % self.params.data_path)
