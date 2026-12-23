@@ -12,6 +12,7 @@ Unit test including network creation, connection and simulation.
 
 #####################
 import json
+import os
 import warnings
 
 import nest
@@ -625,6 +626,30 @@ def test_delay_distribution_is_stored_in_metadata(tmp_path):
 
     with open(tmp_path / "params.json") as f:
         assert json.load(f)["delay_distribution"] == "lognormal"
+
+
+def test_store_metadata_records_packages_of_running_interpreter(tmp_path):
+    """requirements.txt lists the packages of the running interpreter, also for a
+    data path containing a space and without a ``pip`` executable on ``PATH``."""
+    from importlib import metadata
+
+    data_path = tmp_path / "data with space"
+    data_path.mkdir()
+    params = Parameters(store_metadata=True, data_path=data_path)
+    model = Model(params)
+    model.pops, model.spike_recorders = [], []
+
+    old_path = os.environ.get("PATH", "")
+    os.environ["PATH"] = ""
+    try:
+        model.store_metadata()
+    finally:
+        os.environ["PATH"] = old_path
+
+    requirements = (data_path / "requirements.txt").read_text().splitlines()
+    assert f"numpy=={metadata.version('numpy')}" in requirements
+    assert f"pydantic=={metadata.version('pydantic')}" in requirements
+    assert not (tmp_path / "data").exists()
 
 
 if __name__ == "__main__":
