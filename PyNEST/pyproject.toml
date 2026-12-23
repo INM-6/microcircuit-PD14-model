@@ -87,11 +87,8 @@ test = [
     "pydocstyle",
     "pylint",
     "pytest",
-    "pytest-black",
     "pytest-cov",
-    "pytest-flake8",
     "pytest-mypy",
-    "pytest-pydocstyle",
     "pytest-pylint",
     "pytest-xdist",
 ]
@@ -104,11 +101,8 @@ dev = [
     "pydocstyle",
     "pylint",
     "pytest",
-    "pytest-black",
     "pytest-cov",
-    "pytest-flake8",
     "pytest-mypy",
-    "pytest-pydocstyle",
     "pytest-pylint",
     "pytest-xdist",
 ]
